@@ -6,6 +6,7 @@ import '../../core/providers/auth_provider.dart';
 import '../../core/providers/data_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/matyka_form_sheet.dart';
+import '../../core/widgets/sensory_radar_chart.dart';
 import '../settings/config_sync_screen.dart';
 
 class SupervisorShell extends ConsumerStatefulWidget {
@@ -234,6 +235,36 @@ class _SupervisorDashboardTab extends ConsumerWidget {
                       ),
                     ),
                     if (reviews.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            children: [
+                              const Text('Profil sensoriel moyen (Tous avis)',
+                                  style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                              const SizedBox(height: 8),
+                              SensoryRadarChart(
+                                size: 210,
+                                series: [
+                                  RadarSeries(
+                                    label: 'Moyenne panel (${reviews.length} avis)',
+                                    color: AppTheme.matykaGold,
+                                    values: [
+                                      avgOverall,
+                                      reviews.fold<int>(0, (s, r) => s + r.aromaRating) / reviews.length,
+                                      reviews.fold<int>(0, (s, r) => s + r.tasteRating) / reviews.length,
+                                      reviews.fold<int>(0, (s, r) => s + r.spiceLevelRating) / reviews.length,
+                                      reviews.fold<int>(0, (s, r) => s + r.visualRating) / reviews.length,
+                                      reviews.fold<int>(0, (s, r) => s + r.textureRating) / reviews.length,
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 16),
                       const Text('Derniers avis reçus',
                           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),

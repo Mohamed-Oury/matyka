@@ -568,6 +568,54 @@ class LocalDatabase {
 
   Future<List<ProductModel>> listValidatedProducts() => listProducts(status: 'VALIDATED');
 
+  Future<List<ProductModel>> listProductVersions(String productId) async {
+    final db = await database;
+    final currentRows = await db.query('products', where: 'id = ?', whereArgs: [productId], limit: 1);
+    if (currentRows.isEmpty) return [];
+    final rootId = (currentRows.first['root_product_id'] as String?) ?? productId;
+    final rows = await db.query(
+      'products',
+      where: 'root_product_id = ? OR id = ?',
+      whereArgs: [rootId, rootId],
+      orderBy: 'version ASC',
+    );
+    final result = <ProductModel>[];
+    for (final row in rows) {
+      result.add(await _hydrateProduct(db, row));
+    }
+    return result;
+  }
+
+  Future<Map<String, double>> getProductSensoryAverages(String productId) async {
+    final db = await database;
+    final rows = await db.rawQuery('''
+      SELECT
+        COUNT(*) AS cnt,
+        AVG(r.overall_rating) AS overall,
+        AVG(r.aroma_rating) AS aroma,
+        AVG(r.taste_rating) AS taste,
+        AVG(r.spice_level_rating) AS spice,
+        AVG(r.visual_rating) AS visual,
+        AVG(r.texture_rating) AS texture
+      FROM product_reviews r
+      JOIN prototype_products pp ON pp.id = r.prototype_product_id
+      WHERE pp.product_id = ?
+    ''', [productId]);
+    if (rows.isEmpty || ((rows.first['cnt'] as num?)?.toInt() ?? 0) == 0) {
+      return {};
+    }
+    final r = rows.first;
+    return {
+      'count': (r['cnt'] as num).toDouble(),
+      'overall': (r['overall'] as num).toDouble(),
+      'aroma': (r['aroma'] as num).toDouble(),
+      'taste': (r['taste'] as num).toDouble(),
+      'spice': (r['spice'] as num).toDouble(),
+      'visual': (r['visual'] as num).toDouble(),
+      'texture': (r['texture'] as num).toDouble(),
+    };
+  }
+
   Future<ProductModel> createProduct({
     required String name,
     String? category,

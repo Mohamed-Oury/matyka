@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/providers/data_providers.dart';
 import '../../core/theme/app_theme.dart';
+import 'production_calculator_sheet.dart';
 
 class ValidatedProductsScreen extends ConsumerWidget {
   const ValidatedProductsScreen({super.key});
@@ -127,6 +128,19 @@ class ValidatedProductsScreen extends ConsumerWidget {
                               ),
                             ],
                           ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.matykaGold,
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          ),
+                          icon: const Icon(Icons.calculate_outlined, size: 18),
+                          label: const Text('Calculer lot & marge'),
+                          onPressed: () => showProductionCalculatorSheet(context, p),
                         ),
                       ),
                     ],

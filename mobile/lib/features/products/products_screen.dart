@@ -6,6 +6,7 @@ import '../../core/providers/auth_provider.dart';
 import '../../core/providers/data_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/matyka_form_sheet.dart';
+import 'version_compare_sheet.dart';
 
 class ProductsScreen extends ConsumerWidget {
   const ProductsScreen({super.key});
@@ -117,6 +118,12 @@ class ProductsScreen extends ConsumerWidget {
                         runSpacing: 8,
                         alignment: WrapAlignment.end,
                         children: [
+                          if (p.version > 1)
+                            OutlinedButton.icon(
+                              icon: const Icon(Icons.compare_arrows_rounded, size: 16),
+                              label: const Text('Comparer v1/v2'),
+                              onPressed: () => showVersionCompareSheet(context, ref, p),
+                            ),
                           OutlinedButton.icon(
                             icon: const Icon(Icons.copy_all_rounded, size: 16),
                             label: Text('Créer v${p.version + 1}'),

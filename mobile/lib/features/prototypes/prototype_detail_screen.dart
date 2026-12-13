@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/models.dart';
 import '../../core/offline/sync_manager.dart';
@@ -7,7 +6,9 @@ import '../../core/providers/auth_provider.dart';
 import '../../core/providers/data_providers.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/matyka_form_sheet.dart';
+import '../../core/widgets/sensory_radar_chart.dart';
 import '../tester/tester_home_screen.dart';
+import 'tester_qr_share_sheet.dart';
 
 class PrototypeDetailScreen extends ConsumerStatefulWidget {
   final String prototypeId;
@@ -101,12 +102,60 @@ class _PrototypeDetailScreenState extends ConsumerState<PrototypeDetailScreen>
               label: Text('Créer Prototype v${analytics.prototypeVersion + 1} (itérer & retransmettre)'),
               onPressed: () => _openCreatePrototypeV2Dialog(analytics),
             ),
+            if (analytics.products.any((p) => p.reviewCount > 0)) ...[
+              const SizedBox(height: 14),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Profil sensoriel comparatif (Radar 6 axes)',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 8),
+                      SensoryRadarChart(
+                        size: 220,
+                        series: _buildRadarSeries(analytics.products),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             ...analytics.products.map((prod) => _buildProductAnalyticsCard(analytics, prod)),
           ],
         );
       },
     );
+  }
+
+  List<RadarSeries> _buildRadarSeries(List<ProductAnalyticsModel> products) {
+    const palette = [
+      AppTheme.matykaGold,
+      AppTheme.validatedGreen,
+      AppTheme.chiliRed,
+      AppTheme.saffron,
+    ];
+    final result = <RadarSeries>[];
+    for (int i = 0; i < products.length; i++) {
+      final p = products[i];
+      if (p.reviewCount == 0) continue;
+      result.add(RadarSeries(
+        label: '${p.sampleLabel} (${p.productName} v${p.productVersion})',
+        color: palette[i % palette.length],
+        values: [
+          p.avgOverall,
+          p.avgAroma,
+          p.avgTaste,
+          p.avgSpiceLevel,
+          p.avgVisual,
+          p.avgTexture,
+        ],
+      ));
+    }
+    return result;
   }
 
   Widget _kpi(String label, String value) {
@@ -495,6 +544,16 @@ class _PrototypeDetailScreenState extends ConsumerState<PrototypeDetailScreen>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       IconButton(
+                        tooltip: 'QR Code & Étiquette',
+                        icon: const Icon(Icons.qr_code_2_rounded, color: AppTheme.matykaGold),
+                        onPressed: () => showTesterQrShareSheet(context, a),
+                      ),
+                      IconButton(
+                        tooltip: 'Partager sur WhatsApp',
+                        icon: const Icon(Icons.chat_outlined, color: AppTheme.validatedGreen),
+                        onPressed: () => shareViaWhatsApp(context, a),
+                      ),
+                      IconButton(
                         tooltip: 'Saisir l\'avis sur cet appareil',
                         icon: const Icon(Icons.rate_review_outlined, color: AppTheme.paprika),
                         onPressed: () async {
@@ -504,16 +563,6 @@ class _PrototypeDetailScreenState extends ConsumerState<PrototypeDetailScreen>
                             ),
                           );
                           _refreshAll();
-                        },
-                      ),
-                      IconButton(
-                        tooltip: 'Copier le code',
-                        icon: const Icon(Icons.copy_rounded),
-                        onPressed: () {
-                          Clipboard.setData(ClipboardData(text: a.accessCode));
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Code ${a.accessCode} copié !')),
-                          );
                         },
                       ),
                     ],
