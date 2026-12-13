@@ -180,6 +180,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               items: const [
                                 DropdownMenuItem(
                                     value: 'CREATOR', child: Text('Créateur / M. Maty')),
+                                DropdownMenuItem(
+                                    value: 'SUPERVISOR', child: Text('Superviseur')),
                                 DropdownMenuItem(value: 'TESTER', child: Text('Testeur')),
                               ],
                               onChanged: (v) =>

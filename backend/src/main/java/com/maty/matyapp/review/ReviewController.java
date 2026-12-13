@@ -34,14 +34,20 @@ public class ReviewController {
         return reviewService.submitByAccessCode(accessCode, req);
     }
 
+    @GetMapping("/reviews")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR', 'SUPERVISOR')")
+    public List<ReviewDtos.ReviewResponse> listAll() {
+        return reviewService.listAll();
+    }
+
     @GetMapping("/prototypes/{prototypeId}/reviews")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR', 'SUPERVISOR')")
     public List<ReviewDtos.ReviewResponse> listForPrototype(@PathVariable UUID prototypeId) {
         return reviewService.listForPrototype(prototypeId);
     }
 
     @GetMapping("/prototypes/{prototypeId}/analytics")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR', 'SUPERVISOR')")
     public ReviewDtos.PrototypeAnalyticsResponse getAnalytics(@PathVariable UUID prototypeId) {
         return reviewService.getPrototypeAnalytics(prototypeId);
     }

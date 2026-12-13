@@ -39,6 +39,10 @@ final prototypeAnalyticsProvider =
   return ref.watch(localDbProvider).getPrototypeAnalytics(prototypeId);
 });
 
+final allReviewsProvider = FutureProvider<List<ReviewModel>>((ref) {
+  return ref.watch(localDbProvider).listAllReviews();
+});
+
 final pendingSyncQueueProvider = FutureProvider<List<SyncQueueItem>>((ref) {
   return ref.watch(localDbProvider).getSyncQueue();
 });

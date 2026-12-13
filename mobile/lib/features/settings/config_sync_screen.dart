@@ -4,6 +4,7 @@ import '../../core/offline/sync_manager.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/data_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/matyka_form_sheet.dart';
 
 /// Page dédiée Configuration & Synchronisation manuelle.
 /// Aucune donnée n'est envoyée au serveur tant que l'utilisateur ne clique pas sur « Synchroniser ».
@@ -296,44 +297,52 @@ class _ConfigSyncScreenState extends ConsumerState<ConfigSyncScreen> {
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
 
-    final created = await showDialog<bool>(
+    final created = await showMatykaFormSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Nouveau testeur'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
+      builder: (ctx) => MatykaFormSheet(
+        title: 'Nouveau testeur',
+        subtitle: 'Enregistrez un testeur par son numéro de téléphone',
+        icon: Icons.person_add_alt_1_rounded,
+        submitLabel: 'Enregistrer',
+        onSubmit: () async {
+          if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) {
+            ScaffoldMessenger.of(ctx).showSnackBar(
+              const SnackBar(content: Text('Renseignez le nom et le numéro de téléphone.')),
+            );
+            return;
+          }
+          await ref.read(localDbProvider).createTester(
+                fullName: nameCtrl.text.trim(),
+                phone: phoneCtrl.text.trim(),
+              );
+          await ref.read(syncManagerProvider.notifier).refreshStatus();
+          if (ctx.mounted) Navigator.pop(ctx, true);
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const MatykaSectionLabel('Coordonnées du testeur'),
             TextField(
               controller: nameCtrl,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Nom complet *'),
+              decoration: const InputDecoration(
+                labelText: 'Nom complet *',
+                hintText: 'Ex: Awa Koné',
+                prefixIcon: Icon(Icons.person_outline),
+              ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             TextField(
               controller: phoneCtrl,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
                 labelText: 'Numéro de téléphone *',
                 hintText: 'Ex: 0700000000',
+                prefixIcon: Icon(Icons.phone_outlined),
               ),
             ),
           ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(
-            onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty || phoneCtrl.text.trim().isEmpty) return;
-              await ref.read(localDbProvider).createTester(
-                    fullName: nameCtrl.text.trim(),
-                    phone: phoneCtrl.text.trim(),
-                  );
-              await ref.read(syncManagerProvider.notifier).refreshStatus();
-              if (ctx.mounted) Navigator.pop(ctx, true);
-            },
-            child: const Text('Enregistrer'),
-          ),
-        ],
       ),
     );
 

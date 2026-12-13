@@ -4,6 +4,7 @@ import '../../core/offline/sync_manager.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/data_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/matyka_form_sheet.dart';
 import 'prototype_detail_screen.dart';
 
 class PrototypesScreen extends ConsumerWidget {
@@ -24,7 +25,7 @@ class PrototypesScreen extends ConsumerWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openCreatePrototypeDialog(context, ref),
+        onPressed: () => _openCreatePrototypeSheet(context, ref),
         icon: const Icon(Icons.add),
         label: const Text('Nouveau prototype'),
       ),
@@ -120,7 +121,7 @@ class PrototypesScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _openCreatePrototypeDialog(BuildContext context, WidgetRef ref) async {
+  Future<void> _openCreatePrototypeSheet(BuildContext context, WidgetRef ref) async {
     final products = await ref.read(productsProvider.future);
     if (!context.mounted) return;
     if (products.isEmpty) {
@@ -136,91 +137,109 @@ class PrototypesScreen extends ConsumerWidget {
     bool blindTest = false;
     final selectedProductIds = <String>{};
 
-    final saved = await showDialog<bool>(
+    final saved = await showMatykaFormSheet<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Créer un prototype'),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Nom du prototype *'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: objCtrl,
-                    decoration: const InputDecoration(labelText: 'Objectif du test'),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: descCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Description'),
-                  ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Test à l\'aveugle (Échantillon A, B...)'),
-                    value: blindTest,
-                    onChanged: (v) => setDialogState(() => blindTest = v),
-                  ),
-                  const Divider(),
-                  const Text('Sélectionner les produits à inclure *',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 6),
-                  ...products.map(
-                    (p) => CheckboxListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: selectedProductIds.contains(p.id),
-                      title: Text('${p.name} (v${p.version})'),
-                      subtitle: Text('${p.code} • ${p.status}'),
-                      onChanged: (checked) {
-                        setDialogState(() {
-                          if (checked == true) {
-                            selectedProductIds.add(p.id);
-                          } else {
-                            selectedProductIds.remove(p.id);
-                          }
-                        });
-                      },
-                    ),
-                  ),
-                ],
+        builder: (ctx, setSheetState) => MatykaFormSheet(
+          title: 'Nouveau prototype',
+          subtitle: 'Assemblez un lot de produits à faire évaluer',
+          icon: Icons.layers_rounded,
+          submitLabel: 'Créer le prototype',
+          onSubmit: () async {
+            if (nameCtrl.text.trim().isEmpty || selectedProductIds.isEmpty) {
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                const SnackBar(
+                    content: Text('Indiquez un nom et sélectionnez au moins 1 produit.')),
+              );
+              return;
+            }
+            try {
+              await ref.read(localDbProvider).createPrototype(
+                    name: nameCtrl.text.trim(),
+                    objective: objCtrl.text.trim(),
+                    description: descCtrl.text.trim(),
+                    blindTest: blindTest,
+                    productIds: selectedProductIds.toList(),
+                  );
+              await ref.read(syncManagerProvider.notifier).refreshStatus();
+              if (ctx.mounted) Navigator.pop(ctx, true);
+            } catch (e) {
+              if (ctx.mounted) {
+                ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(e.toString())));
+              }
+            }
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MatykaSectionLabel('Détails du lot'),
+              TextField(
+                controller: nameCtrl,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Nom du prototype *',
+                  hintText: 'Ex: Gamme Grillades — Lot 1',
+                  prefixIcon: Icon(Icons.layers_outlined),
+                ),
               ),
-            ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: objCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Objectif du test',
+                  hintText: 'Ex: Comparer le niveau de piquant',
+                  prefixIcon: Icon(Icons.flag_outlined),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: descCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Description',
+                  prefixIcon: Icon(Icons.notes_outlined),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Card(
+                color: AppTheme.parchment.withValues(alpha: 0.65),
+                child: SwitchListTile(
+                  activeColor: AppTheme.matykaGold,
+                  title: const Text('Test à l\'aveugle',
+                      style: TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: const Text('Les testeurs verront Échantillon A, B...'),
+                  value: blindTest,
+                  onChanged: (v) => setSheetState(() => blindTest = v),
+                ),
+              ),
+              const SizedBox(height: 16),
+              MatykaSectionLabel('Produits inclus (${selectedProductIds.length}) *'),
+              ...products.map(
+                (p) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  color: selectedProductIds.contains(p.id)
+                      ? AppTheme.parchment.withValues(alpha: 0.55)
+                      : Colors.white,
+                  child: CheckboxListTile(
+                    activeColor: AppTheme.matykaGold,
+                    value: selectedProductIds.contains(p.id),
+                    title: Text('${p.name} (v${p.version})',
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('${p.code} • ${p.status}'),
+                    onChanged: (checked) {
+                      setSheetState(() {
+                        if (checked == true) {
+                          selectedProductIds.add(p.id);
+                        } else {
+                          selectedProductIds.remove(p.id);
+                        }
+                      });
+                    },
+                  ),
+                ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            FilledButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().isEmpty || selectedProductIds.isEmpty) return;
-                try {
-                  await ref.read(localDbProvider).createPrototype(
-                        name: nameCtrl.text.trim(),
-                        objective: objCtrl.text.trim(),
-                        description: descCtrl.text.trim(),
-                        blindTest: blindTest,
-                        productIds: selectedProductIds.toList(),
-                      );
-                  await ref.read(syncManagerProvider.notifier).refreshStatus();
-                  if (ctx.mounted) Navigator.pop(ctx, true);
-                } catch (e) {
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx)
-                        .showSnackBar(SnackBar(content: Text(e.toString())));
-                  }
-                }
-              },
-              child: const Text('Créer'),
-            ),
-          ],
         ),
       ),
     );

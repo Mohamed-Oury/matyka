@@ -234,6 +234,22 @@ class MatyappWorkflowIntegrationTest {
             }
         }
         assertThat(found).isTrue();
+
+        // 11. Verify SUPERVISOR role can access global reviews and validated products
+        MvcResult supRes = mockMvc.perform(post("/api/v1/auth/sync-account")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fullName":"Superviseur Qualité","phone":"+2250700556677","password":"sup1234","role":"SUPERVISOR"}
+                                """))
+                .andExpect(status().isOk())
+                .andReturn();
+        String supToken = objectMapper.readTree(supRes.getResponse().getContentAsString())
+                .get("token").asText();
+
+        mockMvc.perform(get("/api/v1/reviews")
+                        .header("Authorization", "Bearer " + supToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
     }
 
     private String createIngredient(String token, String name, String category) throws Exception {

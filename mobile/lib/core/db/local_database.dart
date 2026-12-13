@@ -716,6 +716,37 @@ class LocalDatabase {
     );
   }
 
+  Future<void> rejectProduct(String productId, {String? reason}) async {
+    final db = await database;
+    final now = DateTime.now().toIso8601String();
+    await db.update(
+      'products',
+      {
+        'status': 'REJECTED',
+        'validation_notes': reason,
+        'synced': 0,
+        'updated_at': now,
+      },
+      where: 'id = ?',
+      whereArgs: [productId],
+    );
+    await db.update(
+      'prototype_products',
+      {'product_status': 'REJECTED', 'decision': 'REJECTED', 'notes': reason},
+      where: 'product_id = ?',
+      whereArgs: [productId],
+    );
+    await _enqueue(
+      db,
+      method: 'POST',
+      path: '/products/$productId/reject',
+      body: {
+        if (reason != null && reason.isNotEmpty) 'reason': reason,
+      },
+      label: 'Refus produit',
+    );
+  }
+
   // -------------------- 3. Prototypes & v2 & Decisions --------------------
 
   Future<List<PrototypeModel>> listPrototypes() async {
@@ -915,7 +946,7 @@ class LocalDatabase {
     if (decision == 'VALIDATED') {
       await validateProduct(productId, sourcePrototypeId: prototypeId, notes: notes);
     } else if (decision == 'REJECTED') {
-      await db.update('products', {'status': 'REJECTED'}, where: 'id = ?', whereArgs: [productId]);
+      await rejectProduct(productId, reason: notes);
     }
   }
 
@@ -1149,6 +1180,37 @@ class LocalDatabase {
       },
       label: 'Avis testeur (${asgRow['tester_name']})',
     );
+  }
+
+  Future<List<ReviewModel>> listAllReviews() async {
+    final db = await database;
+    final rows = await db.rawQuery('''
+      SELECT r.*, pp.sample_label, pp.product_name, pp.product_version
+      FROM product_reviews r
+      JOIN prototype_products pp ON pp.id = r.prototype_product_id
+      ORDER BY r.updated_at DESC
+    ''');
+    return rows
+        .map((r) => ReviewModel(
+              id: r['id'] as String,
+              prototypeProductId: r['prototype_product_id'] as String,
+              sampleLabel: r['sample_label'] as String,
+              productName: r['product_name'] as String,
+              productVersion: r['product_version'] as int,
+              testerName: r['tester_name'] as String,
+              overallRating: r['overall_rating'] as int,
+              aromaRating: r['aroma_rating'] as int,
+              tasteRating: r['taste_rating'] as int,
+              spiceLevelRating: r['spice_level_rating'] as int,
+              visualRating: r['visual_rating'] as int,
+              textureRating: r['texture_rating'] as int,
+              purchaseIntent: r['purchase_intent'] as String,
+              strengths: r['strengths'] as String?,
+              weaknesses: r['weaknesses'] as String?,
+              suggestions: r['suggestions'] as String?,
+              generalComment: r['general_comment'] as String?,
+            ))
+        .toList();
   }
 
   Future<PrototypeAnalyticsModel> getPrototypeAnalytics(String prototypeId) async {

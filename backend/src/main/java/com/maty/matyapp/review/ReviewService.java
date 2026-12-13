@@ -61,6 +61,14 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
+    public List<ReviewDtos.ReviewResponse> listAll() {
+        return reviewRepository.findAllByOrderByUpdatedAtDesc()
+                .stream()
+                .map(ReviewDtos.ReviewResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<ReviewDtos.ReviewResponse> listForPrototype(UUID prototypeId) {
         return reviewRepository.findByPrototypeProductPrototypeIdOrderByUpdatedAtDesc(prototypeId)
                 .stream()

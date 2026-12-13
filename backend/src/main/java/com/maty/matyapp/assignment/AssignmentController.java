@@ -28,7 +28,7 @@ public class AssignmentController {
     }
 
     @GetMapping("/prototypes/{prototypeId}/assignments")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR', 'SUPERVISOR')")
     public List<AssignmentDtos.AssignmentResponse> listForPrototype(@PathVariable UUID prototypeId) {
         return assignmentService.listForPrototype(prototypeId);
     }

@@ -6,6 +6,7 @@ import '../../core/offline/sync_manager.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/data_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/matyka_form_sheet.dart';
 import '../tester/tester_home_screen.dart';
 
 class PrototypeDetailScreen extends ConsumerStatefulWidget {
@@ -207,6 +208,16 @@ class _PrototypeDetailScreenState extends ConsumerState<PrototypeDetailScreen>
                     label: const Text('Valider -> Produits OK'),
                     onPressed: () => _decideProduct(proto.prototypeId, prod, 'VALIDATED'),
                   ),
+                if (prod.productStatus != 'REJECTED' && !isValidated)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppTheme.chiliRed,
+                      side: BorderSide(color: AppTheme.chiliRed.withValues(alpha: 0.4)),
+                    ),
+                    icon: const Icon(Icons.block_rounded, size: 16),
+                    label: const Text('Refuser'),
+                    onPressed: () => _rejectProductFromPrototype(proto.prototypeId, prod),
+                  ),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.copy_all_rounded, size: 16),
                   label: Text('Créer Produit v${prod.productVersion + 1}'),
@@ -251,6 +262,46 @@ class _PrototypeDetailScreenState extends ConsumerState<PrototypeDetailScreen>
     }
   }
 
+  Future<void> _rejectProductFromPrototype(
+      String prototypeId, ProductAnalyticsModel prod) async {
+    final reasonCtrl = TextEditingController();
+    final confirmed = await showMatykaFormSheet<bool>(
+      context: context,
+      builder: (ctx) => MatykaFormSheet(
+        title: 'Refuser le produit',
+        subtitle: '${prod.productName} (v${prod.productVersion})',
+        icon: Icons.cancel_outlined,
+        accentColor: AppTheme.chiliRed,
+        submitLabel: 'Confirmer le refus',
+        submitIcon: Icons.block_rounded,
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: TextField(
+          controller: reasonCtrl,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Motif du refus',
+            hintText: 'Ex: Avis testeurs insuffisants, recette non retenue',
+            prefixIcon: Icon(Icons.report_problem_outlined),
+          ),
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    await ref.read(localDbProvider).decidePrototypeProduct(
+          prototypeId: prototypeId,
+          prototypeProductId: prod.prototypeProductId,
+          productId: prod.productId,
+          decision: 'REJECTED',
+          notes: reasonCtrl.text.trim().isEmpty ? null : reasonCtrl.text.trim(),
+        );
+    _refreshAll();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${prod.productName} v${prod.productVersion} marqué comme refusé.')),
+      );
+    }
+  }
+
   Future<void> _createProductV2FromFeedback(
       String prototypeId, ProductAnalyticsModel prod) async {
     final notesCtrl = TextEditingController(
@@ -258,24 +309,28 @@ class _PrototypeDetailScreenState extends ConsumerState<PrototypeDetailScreen>
           ? prod.suggestions.join(' ; ')
           : 'Ajustement suite aux retours testeurs',
     );
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showMatykaFormSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Créer v${prod.productVersion + 1} de ${prod.productName}'),
-        content: TextField(
-          controller: notesCtrl,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Notes d\'itération (ce qui change en v2)',
-          ),
+      builder: (ctx) => MatykaFormSheet(
+        title: 'Créer Produit v${prod.productVersion + 1}',
+        subtitle: prod.productName,
+        icon: Icons.copy_all_rounded,
+        submitLabel: 'Créer la version v${prod.productVersion + 1}',
+        onSubmit: () => Navigator.pop(ctx, true),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const MatykaSectionLabel('Ajustements prévus'),
+            TextField(
+              controller: notesCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Notes d\'itération (ce qui change en v2)',
+                prefixIcon: Icon(Icons.auto_fix_high_outlined),
+              ),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Créer la nouvelle version'),
-          ),
-        ],
       ),
     );
     if (confirmed != true) return;
@@ -313,72 +368,74 @@ class _PrototypeDetailScreenState extends ConsumerState<PrototypeDetailScreen>
     bool copyTesters = true;
     final selectedProductIds = <String>{};
 
-    final created = await showDialog<bool>(
+    final created = await showMatykaFormSheet<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text('Créer Prototype v${analytics.prototypeVersion + 1}'),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  TextField(
-                    controller: notesCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Notes d\'itération'),
-                  ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Retransmettre aux mêmes testeurs'),
-                    value: copyTesters,
-                    onChanged: (v) => setDialogState(() => copyTesters = v),
-                  ),
-                  const Divider(),
-                  const Text('Sélectionner les produits (ex. versions v2) :',
-                      style: TextStyle(fontWeight: FontWeight.w700)),
-                  ...allProducts.map(
-                    (p) => CheckboxListTile(
-                      dense: true,
-                      contentPadding: EdgeInsets.zero,
-                      value: selectedProductIds.contains(p.id),
-                      title: Text('${p.name} (v${p.version})'),
-                      subtitle: Text('${p.code} • ${p.status}'),
-                      onChanged: (checked) {
-                        setDialogState(() {
-                          if (checked == true) {
-                            selectedProductIds.add(p.id);
-                          } else {
-                            selectedProductIds.remove(p.id);
-                          }
-                        });
-                      },
-                    ),
-                  ),
-                ],
+        builder: (ctx, setSheetState) => MatykaFormSheet(
+          title: 'Nouveau Prototype v${analytics.prototypeVersion + 1}',
+          subtitle: 'Itérez à partir des avis de ${analytics.prototypeName}',
+          icon: Icons.auto_fix_high_rounded,
+          submitLabel: 'Créer Prototype v${analytics.prototypeVersion + 1}',
+          onSubmit: () async {
+            final ids = selectedProductIds.isNotEmpty
+                ? selectedProductIds.toList()
+                : analytics.products.map((e) => e.productId).toList();
+            await ref.read(localDbProvider).createPrototypeVersion(
+                  parentPrototypeId: analytics.prototypeId,
+                  iterationNotes: notesCtrl.text.trim(),
+                  copyPreviousTesters: copyTesters,
+                  productIds: ids,
+                );
+            if (ctx.mounted) Navigator.pop(ctx, true);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MatykaSectionLabel('Motif de l\'itération'),
+              TextField(
+                controller: notesCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Notes d\'itération',
+                  prefixIcon: Icon(Icons.notes_outlined),
+                ),
               ),
-            ),
+              const SizedBox(height: 12),
+              Card(
+                color: AppTheme.parchment.withValues(alpha: 0.65),
+                child: SwitchListTile(
+                  activeColor: AppTheme.matykaGold,
+                  title: const Text('Retransmettre aux mêmes testeurs',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
+                  value: copyTesters,
+                  onChanged: (v) => setSheetState(() => copyTesters = v),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const MatykaSectionLabel('Produits à inclure (ex. versions v2)'),
+              ...allProducts.map(
+                (p) => Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: CheckboxListTile(
+                    activeColor: AppTheme.matykaGold,
+                    value: selectedProductIds.contains(p.id),
+                    title: Text('${p.name} (v${p.version})',
+                        style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('${p.code} • ${p.status}'),
+                    onChanged: (checked) {
+                      setSheetState(() {
+                        if (checked == true) {
+                          selectedProductIds.add(p.id);
+                        } else {
+                          selectedProductIds.remove(p.id);
+                        }
+                      });
+                    },
+                  ),
+                ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            FilledButton(
-              onPressed: () async {
-                final ids = selectedProductIds.isNotEmpty
-                    ? selectedProductIds.toList()
-                    : analytics.products.map((e) => e.productId).toList();
-                await ref.read(localDbProvider).createPrototypeVersion(
-                      parentPrototypeId: analytics.prototypeId,
-                      iterationNotes: notesCtrl.text.trim(),
-                      copyPreviousTesters: copyTesters,
-                      productIds: ids,
-                    );
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              },
-              child: const Text('Créer v2'),
-            ),
-          ],
         ),
       ),
     );
@@ -481,52 +538,48 @@ class _PrototypeDetailScreenState extends ConsumerState<PrototypeDetailScreen>
     }
     final selectedIds = <String>{};
 
-    final assigned = await showDialog<bool>(
+    final assigned = await showMatykaFormSheet<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Transmettre aux testeurs'),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: testers
-                    .map(
-                      (t) => CheckboxListTile(
-                        dense: true,
-                        value: selectedIds.contains(t.id),
-                        title: Text(t.fullName),
-                        subtitle: Text(t.phone),
-                        onChanged: (checked) {
-                          setDialogState(() {
-                            if (checked == true) {
-                              selectedIds.add(t.id);
-                            } else {
-                              selectedIds.remove(t.id);
-                            }
-                          });
-                        },
-                      ),
-                    )
-                    .toList(),
-              ),
-            ),
+        builder: (ctx, setSheetState) => MatykaFormSheet(
+          title: 'Transmettre aux testeurs',
+          subtitle: 'Sélectionnez les testeurs qui recevront ce prototype',
+          icon: Icons.send_rounded,
+          submitLabel: 'Transmettre (${selectedIds.length})',
+          submitIcon: Icons.send_outlined,
+          onSubmit: () async {
+            if (selectedIds.isEmpty) return;
+            await ref.read(localDbProvider).assignTesters(
+                  prototypeId: widget.prototypeId,
+                  testerIds: selectedIds.toList(),
+                );
+            if (ctx.mounted) Navigator.pop(ctx, true);
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: testers
+                .map(
+                  (t) => Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: CheckboxListTile(
+                      activeColor: AppTheme.matykaGold,
+                      value: selectedIds.contains(t.id),
+                      title: Text(t.fullName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                      subtitle: Text(t.phone),
+                      onChanged: (checked) {
+                        setSheetState(() {
+                          if (checked == true) {
+                            selectedIds.add(t.id);
+                          } else {
+                            selectedIds.remove(t.id);
+                          }
+                        });
+                      },
+                    ),
+                  ),
+                )
+                .toList(),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            FilledButton(
-              onPressed: () async {
-                if (selectedIds.isEmpty) return;
-                await ref.read(localDbProvider).assignTesters(
-                      prototypeId: widget.prototypeId,
-                      testerIds: selectedIds.toList(),
-                    );
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              },
-              child: const Text('Transmettre'),
-            ),
-          ],
         ),
       ),
     );

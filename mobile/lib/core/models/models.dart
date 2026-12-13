@@ -14,6 +14,7 @@ class UserModel {
   });
 
   bool get isCreator => role == 'ADMIN' || role == 'CREATOR';
+  bool get isSupervisor => role == 'SUPERVISOR';
 
   factory UserModel.fromJson(Map<String, dynamic> j) => UserModel(
         id: j['id'] as String,

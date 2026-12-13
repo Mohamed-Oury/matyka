@@ -4,6 +4,7 @@ import 'core/providers/auth_provider.dart';
 import 'core/theme/app_theme.dart';
 import 'features/auth/login_screen.dart';
 import 'features/home/creator_shell.dart';
+import 'features/supervisor/supervisor_shell.dart';
 import 'features/tester/tester_home_screen.dart';
 
 void main() {
@@ -24,6 +25,8 @@ class MatyApp extends ConsumerWidget {
       home = const LoginScreen();
     } else if (auth.user!.isCreator) {
       home = const CreatorShell();
+    } else if (auth.user!.isSupervisor) {
+      home = const SupervisorShell();
     } else {
       home = const TesterHomeScreen();
     }

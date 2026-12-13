@@ -66,7 +66,7 @@ public class ProductController {
     }
 
     @PostMapping("/{id}/validate")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR', 'SUPERVISOR')")
     public ProductDtos.ProductResponse validate(
             @PathVariable UUID id,
             @RequestBody(required = false) ProductDtos.ValidateProductRequest req) {
@@ -74,7 +74,7 @@ public class ProductController {
     }
 
     @PostMapping("/{id}/reject")
-    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR', 'SUPERVISOR')")
     public ProductDtos.ProductResponse reject(
             @PathVariable UUID id,
             @RequestBody(required = false) Map<String, String> body) {

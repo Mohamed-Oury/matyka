@@ -5,6 +5,7 @@ import '../../core/offline/sync_manager.dart';
 import '../../core/providers/auth_provider.dart';
 import '../../core/providers/data_providers.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/matyka_form_sheet.dart';
 
 class IngredientsScreen extends ConsumerStatefulWidget {
   const IngredientsScreen({super.key});
@@ -15,6 +16,17 @@ class IngredientsScreen extends ConsumerStatefulWidget {
 
 class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
   String _search = '';
+
+  static const _categories = [
+    ('EPICE', 'Épice'),
+    ('HERBE', 'Herbe'),
+    ('PIMENT', 'Piment'),
+    ('SEL', 'Sel'),
+    ('AROME', 'Arôme'),
+    ('AUTRE', 'Autre'),
+  ];
+
+  static const _units = ['G', 'KG', 'ML', 'PCT'];
 
   @override
   Widget build(BuildContext context) {
@@ -31,14 +43,14 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openIngredientDialog(context),
+        onPressed: () => _openIngredientSheet(context),
         icon: const Icon(Icons.add),
         label: const Text('Nouvel ingrédient'),
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
             child: TextField(
               decoration: const InputDecoration(
                 hintText: 'Rechercher une épice, herbe, note aromatique...',
@@ -73,8 +85,8 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                       child: ListTile(
                         contentPadding: const EdgeInsets.all(14),
                         leading: CircleAvatar(
-                          backgroundColor: AppTheme.paprika.withValues(alpha: 0.12),
-                          child: const Icon(Icons.spa_outlined, color: AppTheme.paprika),
+                          backgroundColor: AppTheme.matykaGold.withValues(alpha: 0.14),
+                          child: const Icon(Icons.spa_outlined, color: AppTheme.matykaGold),
                         ),
                         title: Row(
                           children: [
@@ -103,7 +115,7 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                             ],
                           ],
                         ),
-                        onTap: () => _openIngredientDialog(context, existing: ing),
+                        onTap: () => _openIngredientSheet(context, existing: ing),
                       ),
                     );
                   },
@@ -116,7 +128,7 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
     );
   }
 
-  Future<void> _openIngredientDialog(BuildContext context, {IngredientModel? existing}) async {
+  Future<void> _openIngredientSheet(BuildContext context, {IngredientModel? existing}) async {
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final originCtrl = TextEditingController(text: existing?.origin ?? '');
     final supplierCtrl = TextEditingController(text: existing?.supplier ?? '');
@@ -127,83 +139,25 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
     String category = existing?.category ?? 'EPICE';
     String unit = existing?.defaultUnit ?? 'G';
 
-    final saved = await showDialog<bool>(
+    final saved = await showMatykaFormSheet<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Text(existing == null ? 'Nouvel ingrédient' : 'Modifier l\'ingrédient'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nom *'),
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  value: category,
-                  decoration: const InputDecoration(labelText: 'Catégorie'),
-                  items: const ['EPICE', 'HERBE', 'SEL', 'PIMENT', 'AROME', 'AUTRE']
-                      .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                      .toList(),
-                  onChanged: (v) => setDialogState(() => category = v ?? 'EPICE'),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: costCtrl,
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        decoration: const InputDecoration(labelText: 'Coût unitaire'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        value: unit,
-                        decoration: const InputDecoration(labelText: 'Unité'),
-                        items: const ['G', 'KG', 'ML', 'PCT']
-                            .map((u) => DropdownMenuItem(value: u, child: Text(u)))
-                            .toList(),
-                        onChanged: (v) => setDialogState(() => unit = v ?? 'G'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: originCtrl,
-                  decoration: const InputDecoration(labelText: 'Origine'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: supplierCtrl,
-                  decoration: const InputDecoration(labelText: 'Fournisseur'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Notes aromatiques'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: allergensCtrl,
-                  decoration: const InputDecoration(labelText: 'Allergènes éventuels'),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Annuler')),
-            FilledButton(
-              onPressed: () async {
-                if (nameCtrl.text.trim().isEmpty) return;
-                try {
-                  final db = ref.read(localDbProvider);
-                  await db.saveIngredient(
+        builder: (ctx, setSheetState) => MatykaFormSheet(
+          title: existing == null ? 'Nouvel ingrédient' : 'Modifier l\'ingrédient',
+          subtitle: existing == null
+              ? 'Ajoutez une épice ou matière première au catalogue MATYKA'
+              : existing.code,
+          icon: Icons.spa_rounded,
+          submitLabel: existing == null ? 'Enregistrer' : 'Mettre à jour',
+          onSubmit: () async {
+            if (nameCtrl.text.trim().isEmpty) {
+              ScaffoldMessenger.of(ctx).showSnackBar(
+                const SnackBar(content: Text('Veuillez saisir le nom de l\'ingrédient.')),
+              );
+              return;
+            }
+            try {
+              await ref.read(localDbProvider).saveIngredient(
                     existingId: existing?.id,
                     name: nameCtrl.text.trim(),
                     category: category,
@@ -215,18 +169,132 @@ class _IngredientsScreenState extends ConsumerState<IngredientsScreen> {
                     allergens: allergensCtrl.text.trim().isEmpty ? null : allergensCtrl.text.trim(),
                     stockQuantity: 1000,
                   );
-                  await ref.read(syncManagerProvider.notifier).refreshStatus();
-                  if (ctx.mounted) Navigator.pop(ctx, true);
-                } catch (e) {
-                  if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx)
-                        .showSnackBar(SnackBar(content: Text(e.toString())));
-                  }
-                }
-              },
-              child: const Text('Enregistrer'),
-            ),
-          ],
+              await ref.read(syncManagerProvider.notifier).refreshStatus();
+              if (ctx.mounted) Navigator.pop(ctx, true);
+            } catch (e) {
+              if (ctx.mounted) {
+                ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text(e.toString())));
+              }
+            }
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const MatykaSectionLabel('Identité'),
+              TextField(
+                controller: nameCtrl,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Nom de l\'ingrédient *',
+                  hintText: 'Ex: Poivre noir de Penja',
+                  prefixIcon: Icon(Icons.eco_outlined),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const MatykaSectionLabel('Catégorie'),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _categories.map((item) {
+                  final selected = category == item.$1;
+                  return ChoiceChip(
+                    label: Text(item.$2),
+                    selected: selected,
+                    selectedColor: AppTheme.matykaGold.withValues(alpha: 0.22),
+                    labelStyle: TextStyle(
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? AppTheme.espresso : Colors.brown.shade700,
+                    ),
+                    onSelected: (_) => setSheetState(() => category = item.$1),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 16),
+              const MatykaSectionLabel('Tarification & Unité'),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextField(
+                      controller: costCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Coût unitaire',
+                        prefixIcon: Icon(Icons.payments_outlined),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _units.map((u) {
+                        final selected = unit == u;
+                        return ChoiceChip(
+                          label: Text(u),
+                          selected: selected,
+                          visualDensity: VisualDensity.compact,
+                          selectedColor: AppTheme.saffron.withValues(alpha: 0.25),
+                          onSelected: (_) => setSheetState(() => unit = u),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const MatykaSectionLabel('Provenance'),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: originCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Origine',
+                        hintText: 'Ex: Cameroun',
+                        prefixIcon: Icon(Icons.public_outlined),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TextField(
+                      controller: supplierCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Fournisseur',
+                        prefixIcon: Icon(Icons.storefront_outlined),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const MatykaSectionLabel('Profil aromatique & Sécurité'),
+              TextField(
+                controller: notesCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Notes aromatiques',
+                  hintText: 'Ex: Boisé, fumé, légèrement piquant...',
+                  prefixIcon: Icon(Icons.auto_awesome_outlined),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: allergensCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Allergènes éventuels',
+                  hintText: 'Ex: Moutarde, sésame...',
+                  prefixIcon: Icon(Icons.warning_amber_outlined),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

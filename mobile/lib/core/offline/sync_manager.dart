@@ -136,8 +136,8 @@ class SyncManager extends Notifier<ManualSyncState> {
 
       await db.replaceSyncQueue(remaining);
 
-      // 3. Si tout est transféré et que l'utilisateur est créateur, rafraîchir le snapshot depuis le serveur
-      if (remaining.isEmpty && creds.user.isCreator) {
+      // 3. Si tout est transféré et que l'utilisateur est créateur ou superviseur, rafraîchir le snapshot depuis le serveur
+      if (remaining.isEmpty && (creds.user.isCreator || creds.user.isSupervisor)) {
         final ingRes = await api.dio.get('/ingredients');
         final prdRes = await api.dio.get('/products');
         final prtRes = await api.dio.get('/prototypes');
@@ -245,6 +245,7 @@ class SyncManager extends Notifier<ManualSyncState> {
     ref.invalidate(prototypesProvider);
     ref.invalidate(testersProvider);
     ref.invalidate(myAssignmentsProvider);
+    ref.invalidate(allReviewsProvider);
     ref.invalidate(pendingSyncQueueProvider);
   }
 }

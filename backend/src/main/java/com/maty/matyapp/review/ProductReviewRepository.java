@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ProductReviewRepository extends JpaRepository<ProductReview, UUID> {
+    List<ProductReview> findAllByOrderByUpdatedAtDesc();
     List<ProductReview> findByPrototypeProductPrototypeIdOrderByUpdatedAtDesc(UUID prototypeId);
     List<ProductReview> findByPrototypeProductId(UUID prototypeProductId);
     List<ProductReview> findByAssignmentId(UUID assignmentId);

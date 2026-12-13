@@ -81,6 +81,14 @@ void main() {
     expect(validated.length, 1);
     expect(validated.first.id, prdV2.id);
 
+    // 6b. Reject v1 and verify Supervisor global reviews query
+    await db.rejectProduct(prdV1.id, reason: 'Trop piquant');
+    final allProducts = await db.listProducts();
+    expect(allProducts.where((p) => p.status == 'REJECTED').length, 1);
+    final allReviews = await db.listAllReviews();
+    expect(allReviews.length, 1);
+    expect(allReviews.first.testerName, 'Awa');
+
     // 7. Pending sync queue recorded everything for manual sync
     final queue = await db.getSyncQueue();
     expect(queue.length, greaterThanOrEqualTo(7));

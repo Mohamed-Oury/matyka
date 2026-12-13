@@ -21,7 +21,7 @@ public class TesterController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CREATOR', 'SUPERVISOR')")
     public List<UserDtos.UserResponse> listTesters() {
         return userRepository.findByRoleAndActiveTrueOrderByFullNameAsc(UserRole.TESTER)
                 .stream()
