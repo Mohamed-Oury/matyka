@@ -1,0 +1,86 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: matyapp-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-matyapp}
+      POSTGRES_USER: ${POSTGRES_USER:-maty}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-maty_secret_dev}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - matyapp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-maty} -d ${POSTGRES_DB:-matyapp}"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - matyapp-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: matyapp-backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-matyapp}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-maty}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-maty_secret_dev}
+      APP_JWT_SECRET: ${JWT_SECRET:-matyapp-super-secret-jwt-key-change-in-production-2026-min-256-bits}
+      APP_JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
+      APP_CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 25s
+    networks:
+      - matyapp-net
+
+  mobile-apk:
+    build:
+      context: ./mobile
+      dockerfile: Dockerfile
+      args:
+        API_BASE_URL: ${APK_API_BASE_URL:-http://10.0.2.2:8080/api/v1}
+    container_name: matyapp-mobile-apk
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${MOBILE_APK_PORT:-8081}:80"
+    networks:
+      - matyapp-net
+
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: matyapp-pgadmin
+    profiles: ["tools"]
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@maty.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin}
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - matyapp-net
+
+volumes:
+  matyapp_pgdata:
+
+networks:
+  matyapp-net:
+    driver: bridge
